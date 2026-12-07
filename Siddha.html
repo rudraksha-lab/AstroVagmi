@@ -194,6 +194,11 @@
       background: var(--bg-main);
     }
 
+    /* Per-bead separator (subtle line between stacked beads) */
+    .cert-body + .cert-body {
+      border-top: 1px solid var(--border);
+    }
+
     .section-label {
       font-family: 'Jost', sans-serif;
       font-size: 0.6rem;
@@ -495,7 +500,7 @@
     </div>
   </div>
 
-  <!-- ALL 16 CERTIFICATES (rendered dynamically) -->
+  <!-- SINGLE FRAME — header once + all bead bodies + guarantee + footer -->
   <div id="certList" style="display:none;"></div>
 
   <script>
@@ -503,12 +508,10 @@
     "use strict";
 
     /* ═══════════════════════════════════════════════════════════
-       CONFIG — the mala serial comes from the URL:
+       CONFIG
          ?mala=026-SM-001   (or any other serial)
-       Default fallback: 026-SM-001
-       Folder layout:
-         SiddhaMala/{mala}/Json/beads.json    ← array of 16 beads
-         SiddhaMala/{mala}/Images/*.jpg|png   ← front/back images
+         SiddhaMala/{mala}/beads.json     ← array of 16 beads
+         SiddhaMala/{mala}/Images/*       ← front/back images
        ═══════════════════════════════════════════════════════════ */
     const params   = new URLSearchParams(window.location.search);
     const mala     = (params.get('mala') || '026-SM-001').trim();
@@ -528,7 +531,6 @@
       errorMsgEl.textContent  = msg;
     }
 
-    /* ── HTML escape helper (for attributes / plain text) ── */
     function esc(s) {
       return String(s == null ? '' : s)
         .replace(/&/g, '&amp;')
@@ -538,17 +540,15 @@
         .replace(/'/g, '&#39;');
     }
 
-    /* ── Resolve image path: filename → full path under Images/ ── */
     function resolveImg(name) {
       if (!name) return '';
       const s = String(name).trim();
       if (!s) return '';
-      if (/^(https?:)?\/\//i.test(s)) return s;       // full URL
-      if (s.indexOf('/') !== -1) return s;             // already a path
-      return IMG_BASE + s;                             // bare filename
+      if (/^(https?:)?\/\//i.test(s)) return s;
+      if (s.indexOf('/') !== -1) return s;
+      return IMG_BASE + s;
     }
 
-    /* ── Fallback SVGs for missing images ── */
     const SVG_HEAD = "%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22600%22 height=%22290%22%3E%3Crect width=%22600%22 height=%22290%22 fill=%22%23F4EFE6%22/%3E%3Ctext x=%2250%25%22 y=%2242%25%22 font-size=%2248%22 fill=%22%23C8A24C%22 text-anchor=%22middle%22 dy=%22.3em%22%3E%E0%A5%90%3C/text%3E";
     const SVG_TAIL = "%3C/svg%3E";
     function fallbackHandler(label) {
@@ -561,7 +561,6 @@
     const ONERR_FRONT = fallbackHandler("Front View");
     const ONERR_BACK  = fallbackHandler("Back View");
 
-    /* ── Sort: 1–14 Mukhi → Ganesh → Gauri Shankar ── */
     function beadRank(b) {
       const m = String(b.mukhi || '').toLowerCase();
       if (/ganesh/.test(m)) return 100;
@@ -570,8 +569,29 @@
       return Number.isFinite(n) ? n : 99;
     }
 
-    /* ── Build the full HTML for one bead certificate ── */
-    function certHTML(b, idx) {
+    /* ── HEADER (rendered ONCE) ── */
+    function headerHTML() {
+      return '' +
+      '<header class="cert-header">' +
+        '<div class="brand-chip">' +
+          '<i class="fas fa-certificate"></i> Official Authenticity Certificate' +
+        '</div>' +
+        '<div class="gold-rule"></div>' +
+        '<div class="logo-lockup">' +
+          '<img src="logo.png" alt="AstroVagmi Logo">' +
+        '</div>' +
+        '<div class="brand-tagline" style="text-align:center;letter-spacing:0.22em;font-size:0.6rem;color:#7A6A53;font-family:\'Jost\',sans-serif;margin-top:0.2rem;">' +
+          'Vedic Wisdom &nbsp;·&nbsp; Sacred Rituals &nbsp;·&nbsp; Genuine Rudraksha' +
+        '</div>' +
+        '<div class="gold-rule"></div>' +
+        '<div class="cert-title-badge">' +
+          '<i class="fas fa-scroll"></i> Verified By: Nepal Rudraksha Lab' +
+        '</div>' +
+      '</header>';
+    }
+
+    /* ── PER-BEAD BODY (rendered 16×) — 3 sections only ── */
+    function beadBodyHTML(b) {
       const productNo  = b.productNo || '—';
       const mukhiRaw   = (b.mukhi != null && b.mukhi !== '') ? String(b.mukhi) : '';
       const mukhiLabel = mukhiRaw ? (mukhiRaw + ' Mukhi') : '—';
@@ -603,114 +623,99 @@
       const altBack  = 'Rudraksha Back View ('  + (mukhiRaw || '—') + ' Mukhi)';
 
       return '' +
-      '<div class="frame">' +
-        '<div class="frame-inner frame-bottom">' +
+      '<div class="cert-body">' +
 
-          '<header class="cert-header">' +
-            '<div class="brand-chip">' +
-              '<i class="fas fa-certificate"></i> Official Authenticity Certificate' +
+        '<div>' +
+          '<div class="section-label"><i class="fas fa-eye"></i> Photographic Evidence</div>' +
+          '<div class="image-gallery">' +
+            '<div class="image-card">' +
+              '<img src="' + esc(front) + '" alt="' + esc(altFront) + '" ' +
+                'onerror="' + ONERR_FRONT + '" loading="lazy">' +
+              '<div class="image-label">Front View &nbsp;<span>· ' + esc(mukhiRaw || '—') + ' Mukhi ·</span>&nbsp; Natural Surface</div>' +
             '</div>' +
-            '<div class="gold-rule"></div>' +
-            '<div class="logo-lockup">' +
-              '<img src="logo.png" alt="AstroVagmi Logo">' +
+            '<div class="image-card">' +
+              '<img src="' + esc(back) + '" alt="' + esc(altBack) + '" ' +
+                'onerror="' + ONERR_BACK + '" loading="lazy">' +
+              '<div class="image-label">Back View &nbsp;<span>· Natural Lines ·</span>&nbsp; Unaltered</div>' +
             '</div>' +
-            '<div class="brand-tagline" style="text-align:center;letter-spacing:0.22em;font-size:0.6rem;color:#7A6A53;font-family:\'Jost\',sans-serif;margin-top:0.2rem;">' +
-              'Vedic Wisdom &nbsp;·&nbsp; Sacred Rituals &nbsp;·&nbsp; Genuine Rudraksha' +
-            '</div>' +
-            '<div class="gold-rule"></div>' +
-            '<div class="cert-title-badge">' +
-              '<i class="fas fa-scroll"></i> Verified By: Nepal Rudraksha Lab' +
-            '</div>' +
-          '</header>' +
-
-          '<div class="cert-body">' +
-
-            '<div>' +
-              '<div class="section-label"><i class="fas fa-eye"></i> Photographic Evidence</div>' +
-              '<div class="image-gallery">' +
-                '<div class="image-card">' +
-                  '<img src="' + esc(front) + '" alt="' + esc(altFront) + '" ' +
-                    'onerror="' + ONERR_FRONT + '" loading="lazy">' +
-                  '<div class="image-label">Front View &nbsp;<span>· ' + esc(mukhiRaw || '—') + ' Mukhi ·</span>&nbsp; Natural Surface</div>' +
-                '</div>' +
-                '<div class="image-card">' +
-                  '<img src="' + esc(back) + '" alt="' + esc(altBack) + '" ' +
-                    'onerror="' + ONERR_BACK + '" loading="lazy">' +
-                  '<div class="image-label">Back View &nbsp;<span>· Natural Lines ·</span>&nbsp; Unaltered</div>' +
-                '</div>' +
-              '</div>' +
-            '</div>' +
-
-            '<div>' +
-              '<div class="section-label"><i class="fas fa-list"></i> Bead Specifications</div>' +
-              '<div class="details-panel">' +
-                '<div class="details-grid">' +
-                  '<div>' +
-                    '<div class="detail-label"><i class="fas fa-tag"></i> Product No.</div>' +
-                    '<div class="detail-value"><span class="id-pill">' + esc(productNo) + '</span></div>' +
-                  '</div>' +
-                  '<div>' +
-                    '<div class="detail-label"><i class="fas fa-ruler-combined"></i> Dimensions (mm)</div>' +
-                    '<div class="detail-value">' + esc(dimensions) + '</div>' +
-                  '</div>' +
-                  '<div>' +
-                    '<div class="detail-label"><i class="fas fa-weight-hanging"></i> Weight</div>' +
-                    '<div class="detail-value">' + esc(weight) + '</div>' +
-                  '</div>' +
-                  '<div>' +
-                    '<div class="detail-label"><i class="fas fa-star-of-david"></i> Mukhi Count</div>' +
-                    '<div class="detail-value">' + esc(mukhiLabel) + '</div>' +
-                  '</div>' +
-                  '<div>' +
-                    '<div class="detail-label"><i class="fas fa-shapes"></i> Shape</div>' +
-                    '<div class="detail-value">' + esc(shape) + '</div>' +
-                  '</div>' +
-                  '<div>' +
-                    '<div class="detail-label"><i class="fas fa-map-marker-alt"></i> Origin</div>' +
-                    '<div class="detail-value">' + esc(origin) + '</div>' +
-                  '</div>' +
-                '</div>' +
-              '</div>' +
-            '</div>' +
-
-            '<div>' +
-              '<div class="section-label"><i class="fas fa-microscope"></i> Gemological Observation</div>' +
-              '<div class="obs-panel">' +
-                '<p class="obs-text">' + String(observation).replace(/\r\n|\r|\n/g, '<br>') + '</p>' +
-                '<div class="obs-verdict">' +
-                  '<i class="fas fa-check-circle"></i>' +
-                  '<span>' + esc(verdict) + '</span>' +
-                '</div>' +
-              '</div>' +
-            '</div>' +
-
-            '<div class="guarantee">' +
-              '<i class="fas fa-hand-holding-heart"></i>' +
-              '<span>' +
-                '<strong>Money-Back Guarantee:</strong> ' +
-                'If this Rudraksha bead is proven artificial, duplicate, or non-genuine, full refund eligibility is granted upon verification. AstroVagmi stands behind every certified bead.' +
-              '</span>' +
-            '</div>' +
-
           '</div>' +
-
-          '<footer class="cert-footer">' +
-            '<div class="footer-brand">' +
-              '<i class="fas fa-gem"></i> AstroVagmi Wellness LLP' +
-            '</div>' +
-            '<div class="footer-contacts">' +
-              '<span><i class="fas fa-envelope"></i> support@astrovagmi.com</span>' +
-              '<span><i class="fas fa-phone-alt"></i> +91 80899 08750</span>' +
-              '<span><i class="fas fa-map-marker-alt"></i> GK Tower -2nd Floor, Chakkaraparambu Road, Ernakulam, Kerala 682032</span>' +
-              '<a href="https://astrovagmi.com" target="_blank"><i class="fas fa-globe"></i> astrovagmi.com</a>' +
-            '</div>' +
-            '<div class="footer-copy">' +
-              '&copy; 2026 AstroVagmi Wellness LLP &middot; Rudraksha &middot; Vedic Astrology &middot; Gemstones &middot; Puja &amp; Homa' +
-            '</div>' +
-          '</footer>' +
-
         '</div>' +
+
+        '<div>' +
+          '<div class="section-label"><i class="fas fa-list"></i> Bead Specifications</div>' +
+          '<div class="details-panel">' +
+            '<div class="details-grid">' +
+              '<div>' +
+                '<div class="detail-label"><i class="fas fa-tag"></i> Product No.</div>' +
+                '<div class="detail-value"><span class="id-pill">' + esc(productNo) + '</span></div>' +
+              '</div>' +
+              '<div>' +
+                '<div class="detail-label"><i class="fas fa-ruler-combined"></i> Dimensions (mm)</div>' +
+                '<div class="detail-value">' + esc(dimensions) + '</div>' +
+              '</div>' +
+              '<div>' +
+                '<div class="detail-label"><i class="fas fa-weight-hanging"></i> Weight</div>' +
+                '<div class="detail-value">' + esc(weight) + '</div>' +
+              '</div>' +
+              '<div>' +
+                '<div class="detail-label"><i class="fas fa-star-of-david"></i> Mukhi Count</div>' +
+                '<div class="detail-value">' + esc(mukhiLabel) + '</div>' +
+              '</div>' +
+              '<div>' +
+                '<div class="detail-label"><i class="fas fa-shapes"></i> Shape</div>' +
+                '<div class="detail-value">' + esc(shape) + '</div>' +
+              '</div>' +
+              '<div>' +
+                '<div class="detail-label"><i class="fas fa-map-marker-alt"></i> Origin</div>' +
+                '<div class="detail-value">' + esc(origin) + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div>' +
+          '<div class="section-label"><i class="fas fa-microscope"></i> Gemological Observation</div>' +
+          '<div class="obs-panel">' +
+            '<p class="obs-text">' + String(observation).replace(/\r\n|\r|\n/g, '<br>') + '</p>' +
+            '<div class="obs-verdict">' +
+              '<i class="fas fa-check-circle"></i>' +
+              '<span>' + esc(verdict) + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
       '</div>';
+    }
+
+    /* ── GUARANTEE (rendered ONCE) ── */
+    function guaranteeHTML() {
+      return '' +
+      '<div class="guarantee">' +
+        '<i class="fas fa-hand-holding-heart"></i>' +
+        '<span>' +
+          '<strong>Money-Back Guarantee:</strong> ' +
+          'If this Rudraksha bead is proven artificial, duplicate, or non-genuine, full refund eligibility is granted upon verification. AstroVagmi stands behind every certified bead.' +
+        '</span>' +
+      '</div>';
+    }
+
+    /* ── FOOTER (rendered ONCE) ── */
+    function footerHTML() {
+      return '' +
+      '<footer class="cert-footer">' +
+        '<div class="footer-brand">' +
+          '<i class="fas fa-gem"></i> AstroVagmi Wellness LLP' +
+        '</div>' +
+        '<div class="footer-contacts">' +
+          '<span><i class="fas fa-envelope"></i> support@astrovagmi.com</span>' +
+          '<span><i class="fas fa-phone-alt"></i> +91 80899 08750</span>' +
+          '<span><i class="fas fa-map-marker-alt"></i> GK Tower -2nd Floor, Chakkaraparambu Road, Ernakulam, Kerala 682032</span>' +
+          '<a href="https://astrovagmi.com" target="_blank"><i class="fas fa-globe"></i> astrovagmi.com</a>' +
+        '</div>' +
+        '<div class="footer-copy">' +
+          '&copy; 2026 AstroVagmi Wellness LLP &middot; Rudraksha &middot; Vedic Astrology &middot; Gemstones &middot; Puja &amp; Homa' +
+        '</div>' +
+      '</footer>';
     }
 
     /* ═══════════════════════════════════════════════════════════
@@ -723,8 +728,8 @@
       const raw = await res.json();
 
       let beads;
-      if (Array.isArray(raw))            beads = raw.slice();
-      else if (raw && typeof raw === 'object') beads = Object.values(raw);
+      if (Array.isArray(raw))                       beads = raw.slice();
+      else if (raw && typeof raw === 'object')      beads = Object.values(raw);
       else throw new Error('Unexpected JSON shape');
 
       beads = beads.filter(b => b && typeof b === 'object');
@@ -732,8 +737,15 @@
 
       beads.sort((a, b) => beadRank(a) - beadRank(b));
 
-      const html = beads.map((b, i) => certHTML(b, i)).join('');
-      listEl.innerHTML = html;
+      listEl.innerHTML =
+        '<div class="frame">' +
+          '<div class="frame-inner frame-bottom">' +
+            headerHTML() +
+            beads.map(beadBodyHTML).join('') +
+            guaranteeHTML() +
+            footerHTML() +
+          '</div>' +
+        '</div>';
 
       document.title = 'Siddha Mala ' + mala + ' • Verified By Nepal Rudraksha Lab • AstroVagmi';
 
@@ -745,7 +757,7 @@
       console.error('[Siddha] Load failed:', err);
       showError(
         'Could not load bead data from "' + JSON_URL + '". ' +
-        'Please confirm the folder exists and contains Json/beads.json plus the Images folder. ' +
+        'Please confirm the folder exists and contains beads.json plus the Images folder. ' +
         'Details: ' + (err && err.message ? err.message : 'unknown error') + '.'
       );
     }
