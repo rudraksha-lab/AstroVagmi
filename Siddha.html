@@ -25,6 +25,8 @@
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    html { scroll-behavior: smooth; }
+
     body {
       background: var(--bg-secondary);
       background-image:
@@ -185,6 +187,75 @@
     }
     .cert-title-badge i { color: var(--amber); font-style: normal; font-size: 0.85rem; }
 
+    /* ── NECKLACE NAVIGATION ──────────────── */
+    .necklace-wrapper {
+      position: relative;
+      width: 100%;
+      height: 520px;
+      padding: 0;
+      background: var(--bg-main);
+      overflow: hidden;
+    }
+
+    #chain-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .bead {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-decoration: none;
+      color: var(--text-primary);
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .bead-shape {
+      border-radius: 50%;
+      overflow: hidden;
+      background: var(--bg-secondary);
+      border: 2px solid var(--gold);
+      box-shadow:
+        0 5px 12px rgba(44,36,24,0.32),
+        inset -4px -6px 10px rgba(0,0,0,0.18);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .bead-shape img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .bead:hover .bead-shape {
+      transform: scale(1.16);
+      box-shadow:
+        0 0 0 4px var(--gold-pale),
+        0 8px 20px rgba(44,36,24,0.45);
+    }
+
+    .bead-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 4px;
+      text-align: center;
+      line-height: 1.1;
+      background: rgba(253, 249, 242, 0.92);
+      padding: 1px 4px;
+      border-radius: 2px;
+      white-space: nowrap;
+    }
+
     /* ── BODY ────────────────────────── */
     .cert-body {
       padding: 1.8rem 2rem;
@@ -192,10 +263,12 @@
       flex-direction: column;
       gap: 1.5rem;
       background: var(--bg-main);
+      scroll-margin-top: 20px;
     }
 
-    /* Per-bead separator (subtle line between stacked beads) */
-    .cert-body + .cert-body {
+    /* Separator between stacked sections */
+    .cert-body + .cert-body,
+    .necklace-wrapper + .cert-body {
       border-top: 1px solid var(--border);
     }
 
@@ -470,6 +543,8 @@
     @media (max-width: 640px) {
       body { padding: 1.5rem 0.8rem; }
       #certList { gap: 1.8rem; }
+      .necklace-wrapper { height: 430px; }
+      .bead-label { font-size: 9.5px; }
       .cert-body { padding: 1.2rem; gap: 1.2rem; }
       .image-gallery { grid-template-columns: 1fr 1fr; gap: 0.8rem; }
       .image-card img { height: 190px; }
@@ -500,7 +575,7 @@
     </div>
   </div>
 
-  <!-- SINGLE FRAME — header once + all bead bodies + guarantee + footer -->
+  <!-- SINGLE FRAME — header + necklace + 16 bead bodies + guarantee + footer -->
   <div id="certList" style="display:none;"></div>
 
   <script>
@@ -510,8 +585,8 @@
     /* ═══════════════════════════════════════════════════════════
        CONFIG
          ?mala=026-SM-001   (or any other serial)
-         SiddhaMala/{mala}/beads.json     ← array of 16 beads
-         SiddhaMala/{mala}/Images/*       ← front/back images
+         SiddhaMala/{mala}/beads.json
+         SiddhaMala/{mala}/Images/*
        ═══════════════════════════════════════════════════════════ */
     const params   = new URLSearchParams(window.location.search);
     const mala     = (params.get('mala') || '026-SM-001').trim();
@@ -549,6 +624,7 @@
       return IMG_BASE + s;
     }
 
+    /* Wide fallback (for photographic evidence cards) */
     const SVG_HEAD = "%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22600%22 height=%22290%22%3E%3Crect width=%22600%22 height=%22290%22 fill=%22%23F4EFE6%22/%3E%3Ctext x=%2250%25%22 y=%2242%25%22 font-size=%2248%22 fill=%22%23C8A24C%22 text-anchor=%22middle%22 dy=%22.3em%22%3E%E0%A5%90%3C/text%3E";
     const SVG_TAIL = "%3C/svg%3E";
     function fallbackHandler(label) {
@@ -561,12 +637,21 @@
     const ONERR_FRONT = fallbackHandler("Front View");
     const ONERR_BACK  = fallbackHandler("Back View");
 
+    /* Square fallback (for round necklace beads) */
+    const SVG_SQ = "%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22%3E%3Crect width=%22200%22 height=%22200%22 fill=%22%237A4A2B%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 font-size=%2250%22 fill=%22%23F5E6C3%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22%3E%E0%A5%90%3C/text%3E%3C/svg%3E";
+    const ONERR_BEAD = "this.onerror=null;this.src='data:image/svg+xml," + SVG_SQ + "';";
+
     function beadRank(b) {
       const m = String(b.mukhi || '').toLowerCase();
       if (/ganesh/.test(m)) return 100;
       if (/gauri/.test(m))  return 101;
       const n = parseInt(m, 10);
       return Number.isFinite(n) ? n : 99;
+    }
+
+    function beadLabel(mukhiRaw) {
+      if (!mukhiRaw) return '—';
+      return /^\d+$/.test(mukhiRaw) ? (mukhiRaw + ' Mukhi') : mukhiRaw;
     }
 
     /* ── HEADER (rendered ONCE) ── */
@@ -590,7 +675,18 @@
       '</header>';
     }
 
-    /* ── PER-BEAD BODY (rendered 16×) — 3 sections only ── */
+    /* ── NECKLACE (placeholder — filled by buildNecklace) ── */
+    function necklaceHTML() {
+      return '' +
+      '<div class="necklace-wrapper" id="necklaceWrapper">' +
+        '<svg id="chain-svg">' +
+          '<path id="chain-path" fill="none" stroke="#C8A24C" stroke-width="1.6" ' +
+                'stroke-opacity="0.7" stroke-dasharray="5,5"/>' +
+        '</svg>' +
+      '</div>';
+    }
+
+    /* ── PER-BEAD BODY (rendered 16×) ── */
     function beadBodyHTML(b) {
       const productNo  = b.productNo || '—';
       const mukhiRaw   = (b.mukhi != null && b.mukhi !== '') ? String(b.mukhi) : '';
@@ -623,7 +719,7 @@
       const altBack  = 'Rudraksha Back View ('  + (mukhiRaw || '—') + ' Mukhi)';
 
       return '' +
-      '<div class="cert-body">' +
+      '<div class="cert-body" id="bead-' + esc(productNo) + '">' +
 
         '<div>' +
           '<div class="section-label"><i class="fas fa-eye"></i> Photographic Evidence</div>' +
@@ -687,7 +783,6 @@
       '</div>';
     }
 
-    /* ── GUARANTEE (rendered ONCE) ── */
     function guaranteeHTML() {
       return '' +
       '<div class="guarantee">' +
@@ -699,7 +794,6 @@
       '</div>';
     }
 
-    /* ── FOOTER (rendered ONCE) ── */
     function footerHTML() {
       return '' +
       '<footer class="cert-footer">' +
@@ -719,6 +813,138 @@
     }
 
     /* ═══════════════════════════════════════════════════════════
+       NECKLACE BUILD + LAYOUT
+       ═══════════════════════════════════════════════════════════ */
+    function buildNecklace(beads) {
+      const wrapper   = document.getElementById('necklaceWrapper');
+      const chainSvg  = document.getElementById('chain-svg');
+      const chainPath = document.getElementById('chain-path');
+      if (!wrapper || !chainSvg || !chainPath) return;
+
+      beads.forEach(function (b) {
+        const productNo = b.productNo || ('idx-' + Math.random().toString(36).slice(2, 7));
+        const mukhiRaw  = (b.mukhi != null && b.mukhi !== '') ? String(b.mukhi) : '';
+        const label     = beadLabel(mukhiRaw);
+        const front     = resolveImg(b.front);
+
+        const el = document.createElement('a');
+        el.className = 'bead';
+        el.href = '#bead-' + productNo;
+        el.innerHTML =
+          '<div class="bead-shape">' +
+            '<img src="' + esc(front) + '" alt="' + esc(label) + '" ' +
+              'onerror="' + ONERR_BEAD + '" loading="lazy">' +
+          '</div>' +
+          '<div class="bead-label">' + esc(label) + '</div>';
+        wrapper.appendChild(el);
+      });
+
+      layoutNecklace(wrapper, chainSvg, chainPath);
+
+      let resizeTimer;
+      window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          layoutNecklace(wrapper, chainSvg, chainPath);
+        }, 100);
+      });
+    }
+
+    function layoutNecklace(wrapper, chainSvg, chainPath) {
+      const W = wrapper.clientWidth;
+      const H = wrapper.clientHeight;
+      const items = wrapper.querySelectorAll('.bead');
+      const n = items.length;
+      if (!n || !W || !H) return;
+
+      /* Bead diameter — scales with width, bounded for readability */
+      const BEAD = Math.min(76, Math.max(38, W * 0.10));
+
+      /* Horizontal & vertical semi-ellipse radii */
+      const a  = W / 2 - BEAD / 2;
+      const b  = H * 0.80;
+      const cx = W / 2;
+      const cy = BEAD / 2 + 10;
+
+      chainSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+      function getPoint(t) {
+        const theta = Math.PI * (1 - t);
+        return {
+          x: cx + a * Math.cos(theta),
+          y: cy + b * Math.sin(theta)
+        };
+      }
+
+      /* Arc-length LUT so beads are spaced evenly along the curve */
+      const LUT_STEPS = 2000;
+      const arcLengths = [0];
+      let previous = getPoint(0);
+      let totalLength = 0;
+
+      for (let i = 1; i <= LUT_STEPS; i++) {
+        const current = getPoint(i / LUT_STEPS);
+        totalLength += Math.hypot(current.x - previous.x, current.y - previous.y);
+        arcLengths.push(totalLength);
+        previous = current;
+      }
+
+      function getPointAtDistance(distance) {
+        let low = 0, high = LUT_STEPS;
+        while (low < high) {
+          const mid = Math.floor((low + high) / 2);
+          if (arcLengths[mid] < distance) low = mid + 1;
+          else high = mid;
+        }
+        const index = low;
+        if (index === 0) return getPoint(0);
+        const before = arcLengths[index - 1];
+        const after  = arcLengths[index];
+        const fraction = (distance - before) / (after - before);
+        const t = ((index - 1) + fraction) / LUT_STEPS;
+        return getPoint(t);
+      }
+
+      const spacing = totalLength / (n - 1);
+
+      /* Slight inward pull on the outermost beads — matches provided preview */
+      const edgeAdjustments = {
+        0:  W * 0.045,
+        1:  W * 0.025,
+        [n - 2]: -W * 0.025,
+        [n - 1]: -W * 0.055
+      };
+
+      const beadCenters = [];
+
+      items.forEach(function (el, i) {
+        const point = getPointAtDistance(i * spacing);
+        const shift = edgeAdjustments[i] || 0;
+        const x = point.x + shift;
+        const y = point.y;
+
+        beadCenters.push({ x: x, y: y });
+
+        el.style.width = BEAD + 'px';
+        el.style.transform =
+          'translate(' +
+          (x - BEAD / 2) + 'px,' +
+          (y - BEAD / 2) + 'px)';
+
+        const shape = el.querySelector('.bead-shape');
+        shape.style.width  = BEAD + 'px';
+        shape.style.height = BEAD + 'px';
+      });
+
+      /* Dotted chain through actual bead centres */
+      let d = '';
+      beadCenters.forEach(function (p, i) {
+        d += (i === 0 ? 'M' : 'L') + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ' ';
+      });
+      chainPath.setAttribute('d', d);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
        MAIN LOADER
        ═══════════════════════════════════════════════════════════ */
     try {
@@ -728,8 +954,8 @@
       const raw = await res.json();
 
       let beads;
-      if (Array.isArray(raw))                       beads = raw.slice();
-      else if (raw && typeof raw === 'object')      beads = Object.values(raw);
+      if (Array.isArray(raw))                  beads = raw.slice();
+      else if (raw && typeof raw === 'object') beads = Object.values(raw);
       else throw new Error('Unexpected JSON shape');
 
       beads = beads.filter(b => b && typeof b === 'object');
@@ -741,17 +967,21 @@
         '<div class="frame">' +
           '<div class="frame-inner frame-bottom">' +
             headerHTML() +
+            necklaceHTML() +
             beads.map(beadBodyHTML).join('') +
             guaranteeHTML() +
             footerHTML() +
           '</div>' +
         '</div>';
 
-      document.title = 'Siddha Mala ' + mala + ' • Verified By Nepal Rudraksha Lab • AstroVagmi';
-
+      /* Reveal before building necklace so clientWidth/clientHeight are real */
       loadingEl.style.display = 'none';
       errorEl.style.display   = 'none';
       listEl.style.display    = 'flex';
+
+      buildNecklace(beads);
+
+      document.title = 'Siddha Mala ' + mala + ' • Verified By Nepal Rudraksha Lab • AstroVagmi';
 
     } catch (err) {
       console.error('[Siddha] Load failed:', err);
